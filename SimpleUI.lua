@@ -133,31 +133,62 @@ function SimpleUI:Destroy()
 end
 
 function SimpleUI:CreateToggle(id, labelText, loopCallback)
-    self.Toggles[id] = false
+    local env = (getgenv and getgenv()) or _G
+    
+    if env[id] == nil then
+        env[id] = false
+    end
+
+    self.Toggles[id] = env[id]
 
     local Btn = Instance.new("TextButton")
     Btn.Size = UDim2.new(1, -6, 0, 32)
-    Btn.BackgroundColor3 = Color3.fromRGB(45, 45, 50)
-    Btn.Text = labelText .. ": OFF"
-    Btn.TextColor3 = Color3.fromRGB(180, 180, 180)
     Btn.Font = Enum.Font.GothamSemibold
     Btn.TextSize = 12
     Btn.Parent = self.Container
     Instance.new("UICorner", Btn).CornerRadius = UDim.new(0, 6)
 
-    Btn.MouseButton1Click:Connect(function()
-        self.Toggles[id] = not self.Toggles[id]
-
-        if self.Toggles[id] then
+    local function UpdateVisual()
+        if env[id] then
             Btn.BackgroundColor3 = Color3.fromRGB(46, 139, 87)
             Btn.Text = labelText .. ": ON"
             Btn.TextColor3 = Color3.fromRGB(255, 255, 255)
-            self.Threads[id] = task.spawn(loopCallback)
         else
             Btn.BackgroundColor3 = Color3.fromRGB(45, 45, 50)
             Btn.Text = labelText .. ": OFF"
             Btn.TextColor3 = Color3.fromRGB(180, 180, 180)
+        end
+    end
 
+    UpdateVisual()
+
+    if env[id] and loopCallback then
+        self.Threads[id] = task.spawn(function()
+            while env[id] do
+                loopCallback()
+                task.wait()
+            end
+        end)
+    end
+
+    Btn.MouseButton1Click:Connect(function()
+        env[id] = not env[id]
+        self.Toggles[id] = env[id]
+        
+        UpdateVisual()
+
+        if env[id] then
+            if self.Threads[id] then task.cancel(self.Threads[id]) end
+            
+            if loopCallback then
+                self.Threads[id] = task.spawn(function()
+                    while env[id] do
+                        loopCallback()
+                        task.wait()
+                    end
+                end)
+            end
+        else
             if self.Threads[id] then
                 task.cancel(self.Threads[id])
                 self.Threads[id] = nil
