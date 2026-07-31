@@ -277,3 +277,4 @@ function SimpleUI:CreateLabel(text)
     Label.TextSize = 11
     Label.Parent = self.Container
 end
+return SimpleUI
