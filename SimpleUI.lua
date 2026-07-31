@@ -126,24 +126,9 @@ function SimpleUI:Destroy()
         end
     end
     self.Threads = {}
-    local env = (getgenv and getgenv()) or _G
-    for id, _ in pairs(self.Toggles) do
-        env[id] = false
-    end
-    self.Toggles = {}
 
-    if self.Connections then
-        for _, connection in pairs(self.Connections) do
-            if connection and connection.Connected then
-                connection:Disconnect()
-            end
-        end
-        self.Connections = {}
-    end
-    
     if self.ScreenGui then
         self.ScreenGui:Destroy()
-        self.ScreenGui = nil
     end
 end
 
