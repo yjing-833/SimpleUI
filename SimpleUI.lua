@@ -14,7 +14,7 @@ function SimpleUI.new(titleText)
     self.Values = {}
     self.IsMinimized = false
 
-    local guiName = titleText
+    local guiName = titleText or "AUTO FARM HUB"
 
     local oldGuiInCore = CoreGui:FindFirstChild(guiName)
     if oldGuiInCore then oldGuiInCore:Destroy() end
@@ -52,7 +52,7 @@ function SimpleUI.new(titleText)
     TitleText.Size = UDim2.new(1, -65, 1, 0)
     TitleText.Position = UDim2.new(0, 10, 0, 0)
     TitleText.BackgroundTransparency = 1
-    TitleText.Text = titleText or "AUTO FARM HUB"
+    TitleText.Text = guiName
     TitleText.TextColor3 = Color3.fromRGB(255, 255, 255)
     TitleText.TextSize = 13
     TitleText.Font = Enum.Font.GothamBold
@@ -132,7 +132,97 @@ function SimpleUI:Destroy()
     end
 end
 
-function SimpleUI:CreateToggle(id, labelText, loopCallback)
+-- ========================================================
+-- PHƯƠNG THỨC DROPDOWN MỚI
+-- ========================================================
+function SimpleUI:CreateDropdown(labelText, parentContainer)
+    local targetContainer = parentContainer or self.Container
+
+    local DropdownFrame = Instance.new("Frame")
+    DropdownFrame.Size = UDim2.new(1, -6, 0, 32)
+    DropdownFrame.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
+    DropdownFrame.ClipsDescendants = true
+    DropdownFrame.Parent = targetContainer
+    Instance.new("UICorner", DropdownFrame).CornerRadius = UDim.new(0, 6)
+
+    local HeaderBtn = Instance.new("TextButton")
+    HeaderBtn.Size = UDim2.new(1, 0, 0, 32)
+    HeaderBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 60)
+    HeaderBtn.Text = "  [+] " .. (labelText or "Dropdown")
+    HeaderBtn.TextColor3 = Color3.fromRGB(220, 220, 220)
+    HeaderBtn.Font = Enum.Font.GothamBold
+    HeaderBtn.TextSize = 12
+    HeaderBtn.TextXAlignment = Enum.TextXAlignment.Left
+    HeaderBtn.Parent = DropdownFrame
+    Instance.new("UICorner", HeaderBtn).CornerRadius = UDim.new(0, 6)
+
+    local ContentFrame = Instance.new("Frame")
+    ContentFrame.Size = UDim2.new(1, -10, 0, 0)
+    ContentFrame.Position = UDim2.new(0, 5, 0, 36)
+    ContentFrame.BackgroundTransparency = 1
+    ContentFrame.Parent = DropdownFrame
+
+    local ContentLayout = Instance.new("UIListLayout")
+    ContentLayout.Parent = ContentFrame
+    ContentLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    ContentLayout.Padding = UDim.new(0, 5)
+
+    local isOpen = false
+
+    local function ResizeDropdown()
+        local contentHeight = ContentLayout.AbsoluteContentSize.Y
+        if isOpen then
+            ContentFrame.Size = UDim2.new(1, -10, 0, contentHeight)
+            DropdownFrame.Size = UDim2.new(1, -6, 0, 36 + contentHeight + 6)
+            HeaderBtn.Text = "  [-] " .. (labelText or "Dropdown")
+        else
+            DropdownFrame.Size = UDim2.new(1, -6, 0, 32)
+            HeaderBtn.Text = "  [+] " .. (labelText or "Dropdown")
+        end
+    end
+
+    ContentLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+        if isOpen then
+            ResizeDropdown()
+        end
+    end)
+
+    HeaderBtn.MouseButton1Click:Connect(function()
+        isOpen = not isOpen
+        ResizeDropdown()
+    end)
+
+    -- Trả về đối tượng chứa tất cả hàm UI gắn với ContentFrame này
+    local dropdownObj = {}
+    local uiSelf = self
+
+    function dropdownObj:CreateToggle(id, text, callback)
+        uiSelf:CreateToggle(id, text, callback, ContentFrame)
+    end
+    function dropdownObj:CreateButton(text, callback)
+        uiSelf:CreateButton(text, callback, ContentFrame)
+    end
+    function dropdownObj:CreateInput(id, placeholder, defaultVal, callback)
+        uiSelf:CreateInput(id, placeholder, defaultVal, callback, ContentFrame)
+    end
+    function dropdownObj:CreateSlider(id, text, minVal, maxVal, defaultVal, callback)
+        uiSelf:CreateSlider(id, text, minVal, maxVal, defaultVal, callback, ContentFrame)
+    end
+    function dropdownObj:CreateLabel(text)
+        uiSelf:CreateLabel(text, ContentFrame)
+    end
+    function dropdownObj:CreateDropdown(text)
+        return uiSelf:CreateDropdown(text, ContentFrame)
+    end
+
+    return dropdownObj
+end
+
+-- ========================================================
+-- CÁC HÀM TẠO ELEMENT CÓ HỖ TRỢ PARENT FLEXIBLE
+-- ========================================================
+function SimpleUI:CreateToggle(id, labelText, loopCallback, parentContainer)
+    local targetContainer = parentContainer or self.Container
     local env = (getgenv and getgenv()) or _G
     
     if env[id] == nil then
@@ -145,7 +235,7 @@ function SimpleUI:CreateToggle(id, labelText, loopCallback)
     Btn.Size = UDim2.new(1, -6, 0, 32)
     Btn.Font = Enum.Font.GothamSemibold
     Btn.TextSize = 12
-    Btn.Parent = self.Container
+    Btn.Parent = targetContainer
     Instance.new("UICorner", Btn).CornerRadius = UDim.new(0, 6)
 
     local function UpdateVisual()
@@ -197,7 +287,8 @@ function SimpleUI:CreateToggle(id, labelText, loopCallback)
     end)
 end
 
-function SimpleUI:CreateButton(labelText, callback)
+function SimpleUI:CreateButton(labelText, callback, parentContainer)
+    local targetContainer = parentContainer or self.Container
     local Btn = Instance.new("TextButton")
     Btn.Size = UDim2.new(1, -6, 0, 32)
     Btn.BackgroundColor3 = Color3.fromRGB(60, 60, 70)
@@ -205,7 +296,7 @@ function SimpleUI:CreateButton(labelText, callback)
     Btn.TextColor3 = Color3.fromRGB(255, 255, 255)
     Btn.Font = Enum.Font.GothamSemibold
     Btn.TextSize = 12
-    Btn.Parent = self.Container
+    Btn.Parent = targetContainer
     Instance.new("UICorner", Btn).CornerRadius = UDim.new(0, 6)
 
     Btn.MouseButton1Click:Connect(function()
@@ -213,7 +304,8 @@ function SimpleUI:CreateButton(labelText, callback)
     end)
 end
 
-function SimpleUI:CreateInput(id, placeholderText, defaultVal, callback)
+function SimpleUI:CreateInput(id, placeholderText, defaultVal, callback, parentContainer)
+    local targetContainer = parentContainer or self.Container
     self.Values[id] = defaultVal or ""
 
     local Box = Instance.new("TextBox")
@@ -225,7 +317,7 @@ function SimpleUI:CreateInput(id, placeholderText, defaultVal, callback)
     Box.PlaceholderColor3 = Color3.fromRGB(120, 120, 120)
     Box.Font = Enum.Font.Gotham
     Box.TextSize = 12
-    Box.Parent = self.Container
+    Box.Parent = targetContainer
     Instance.new("UICorner", Box).CornerRadius = UDim.new(0, 6)
 
     Box.FocusLost:Connect(function(enterPressed)
@@ -234,13 +326,14 @@ function SimpleUI:CreateInput(id, placeholderText, defaultVal, callback)
     end)
 end
 
-function SimpleUI:CreateSlider(id, labelText, minVal, maxVal, defaultVal, callback)
+function SimpleUI:CreateSlider(id, labelText, minVal, maxVal, defaultVal, callback, parentContainer)
+    local targetContainer = parentContainer or self.Container
     self.Values[id] = defaultVal or minVal
 
     local Frame = Instance.new("Frame")
     Frame.Size = UDim2.new(1, -6, 0, 42)
     Frame.BackgroundColor3 = Color3.fromRGB(35, 35, 40)
-    Frame.Parent = self.Container
+    Frame.Parent = targetContainer
     Instance.new("UICorner", Frame).CornerRadius = UDim.new(0, 6)
 
     local Label = Instance.new("TextLabel")
@@ -298,7 +391,8 @@ function SimpleUI:CreateSlider(id, labelText, minVal, maxVal, defaultVal, callba
     end)
 end
 
-function SimpleUI:CreateLabel(text)
+function SimpleUI:CreateLabel(text, parentContainer)
+    local targetContainer = parentContainer or self.Container
     local Label = Instance.new("TextLabel")
     Label.Size = UDim2.new(1, -6, 0, 20)
     Label.BackgroundTransparency = 1
@@ -306,6 +400,7 @@ function SimpleUI:CreateLabel(text)
     Label.TextColor3 = Color3.fromRGB(130, 130, 140)
     Label.Font = Enum.Font.GothamBold
     Label.TextSize = 11
-    Label.Parent = self.Container
+    Label.Parent = targetContainer
 end
+
 return SimpleUI
