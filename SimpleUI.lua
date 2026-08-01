@@ -133,7 +133,119 @@ function SimpleUI:Destroy()
 end
 
 -- ========================================================
--- PHƯƠNG THỨC DROPDOWN MỚI
+-- 1. TẠO DROPDOWN CHỌN OPTION (OPTION SELECTOR)
+-- ========================================================
+function SimpleUI:CreateSelectDropdown(id, labelText, optionsList, defaultOption, callback, parentContainer)
+    local targetContainer = parentContainer or self.Container
+    optionsList = optionsList or {}
+    
+    local selectedVal = defaultOption or optionsList[1] or ""
+    self.Values[id] = selectedVal
+
+    local DropdownFrame = Instance.new("Frame")
+    DropdownFrame.Size = UDim2.new(1, -6, 0, 36)
+    DropdownFrame.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
+    DropdownFrame.ClipsDescendants = true
+    DropdownFrame.Parent = targetContainer
+    Instance.new("UICorner", DropdownFrame).CornerRadius = UDim.new(0, 6)
+
+    local MainBtn = Instance.new("TextButton")
+    MainBtn.Size = UDim2.new(1, 0, 0, 36)
+    MainBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+    MainBtn.Text = "  " .. labelText .. ": " .. tostring(selectedVal)
+    MainBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    MainBtn.Font = Enum.Font.GothamSemibold
+    MainBtn.TextSize = 11
+    MainBtn.TextXAlignment = Enum.TextXAlignment.Left
+    MainBtn.Parent = DropdownFrame
+    Instance.new("UICorner", MainBtn).CornerRadius = UDim.new(0, 6)
+
+    local ArrowLabel = Instance.new("TextLabel")
+    ArrowLabel.Size = UDim2.new(0, 20, 1, 0)
+    ArrowLabel.Position = UDim2.new(1, -25, 0, 0)
+    ArrowLabel.BackgroundTransparency = 1
+    ArrowLabel.Text = "▼"
+    ArrowLabel.TextColor3 = Color3.fromRGB(150, 150, 150)
+    ArrowLabel.Font = Enum.Font.GothamBold
+    ArrowLabel.TextSize = 10
+    ArrowLabel.Parent = MainBtn
+
+    local ListFrame = Instance.new("Frame")
+    ListFrame.Size = UDim2.new(1, -8, 0, 0)
+    ListFrame.Position = UDim2.new(0, 4, 0, 40)
+    ListFrame.BackgroundTransparency = 1
+    ListFrame.Parent = DropdownFrame
+
+    local ListLayout = Instance.new("UIListLayout")
+    ListLayout.Parent = ListFrame
+    ListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    ListLayout.Padding = UDim.new(0, 4)
+
+    local isOpen = false
+
+    local function RefreshOptions()
+        -- Xóa danh sách cũ
+        for _, child in pairs(ListFrame:GetChildren()) do
+            if child:IsA("TextButton") then child:Destroy() end
+        end
+
+        -- Render danh sách option mới
+        for _, opt in ipairs(optionsList) do
+            local OptBtn = Instance.new("TextButton")
+            OptBtn.Size = UDim2.new(1, 0, 0, 26)
+            OptBtn.BackgroundColor3 = (opt == selectedVal) and Color3.fromRGB(46, 139, 87) or Color3.fromRGB(50, 50, 60)
+            OptBtn.Text = tostring(opt)
+            OptBtn.TextColor3 = Color3.fromRGB(240, 240, 240)
+            OptBtn.Font = Enum.Font.Gotham
+            OptBtn.TextSize = 11
+            OptBtn.Parent = ListFrame
+            Instance.new("UICorner", OptBtn).CornerRadius = UDim.new(0, 4)
+
+            OptBtn.MouseButton1Click:Connect(function()
+                selectedVal = opt
+                self.Values[id] = opt
+                MainBtn.Text = "  " .. labelText .. ": " .. tostring(selectedVal)
+                
+                -- Đóng menu sau khi chọn
+                isOpen = false
+                DropdownFrame.Size = UDim2.new(1, -6, 0, 36)
+                ArrowLabel.Text = "▼"
+                
+                RefreshOptions()
+                if callback then callback(opt) end
+            end)
+        end
+    end
+
+    RefreshOptions()
+
+    MainBtn.MouseButton1Click:Connect(function()
+        isOpen = not isOpen
+        if isOpen then
+            local listHeight = ListLayout.AbsoluteContentSize.Y
+            ListFrame.Size = UDim2.new(1, -8, 0, listHeight)
+            DropdownFrame.Size = UDim2.new(1, -6, 0, 44 + listHeight)
+            ArrowLabel.Text = "▲"
+        else
+            DropdownFrame.Size = UDim2.new(1, -6, 0, 36)
+            ArrowLabel.Text = "▼"
+        end
+    end)
+
+    -- Trả về bảng điều khiển nâng cao (cho phép cập nhật lại danh sách Option động)
+    local controller = {}
+    function controller:Refresh(newOptionsList, newDefault)
+        optionsList = newOptionsList or {}
+        selectedVal = newDefault or optionsList[1] or ""
+        self.Values[id] = selectedVal
+        MainBtn.Text = "  " .. labelText .. ": " .. tostring(selectedVal)
+        RefreshOptions()
+    end
+    return controller
+end
+
+-- ========================================================
+-- 2. TẠO DROPDOWN KHUNG (CONTAINER CHỨA ELEMENT KHÁC)
 -- ========================================================
 function SimpleUI:CreateDropdown(labelText, parentContainer)
     local targetContainer = parentContainer or self.Container
@@ -182,9 +294,7 @@ function SimpleUI:CreateDropdown(labelText, parentContainer)
     end
 
     ContentLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-        if isOpen then
-            ResizeDropdown()
-        end
+        if isOpen then ResizeDropdown() end
     end)
 
     HeaderBtn.MouseButton1Click:Connect(function()
@@ -192,7 +302,6 @@ function SimpleUI:CreateDropdown(labelText, parentContainer)
         ResizeDropdown()
     end)
 
-    -- Trả về đối tượng chứa tất cả hàm UI gắn với ContentFrame này
     local dropdownObj = {}
     local uiSelf = self
 
@@ -208,6 +317,9 @@ function SimpleUI:CreateDropdown(labelText, parentContainer)
     function dropdownObj:CreateSlider(id, text, minVal, maxVal, defaultVal, callback)
         uiSelf:CreateSlider(id, text, minVal, maxVal, defaultVal, callback, ContentFrame)
     end
+    function dropdownObj:CreateSelectDropdown(id, text, optionsList, defaultOption, callback)
+        return uiSelf:CreateSelectDropdown(id, text, optionsList, defaultOption, callback, ContentFrame)
+    end
     function dropdownObj:CreateLabel(text)
         uiSelf:CreateLabel(text, ContentFrame)
     end
@@ -219,16 +331,13 @@ function SimpleUI:CreateDropdown(labelText, parentContainer)
 end
 
 -- ========================================================
--- CÁC HÀM TẠO ELEMENT CÓ HỖ TRỢ PARENT FLEXIBLE
+-- CÁC PHƯƠNG THỨC NỀN TẢNG KHÁC
 -- ========================================================
 function SimpleUI:CreateToggle(id, labelText, loopCallback, parentContainer)
     local targetContainer = parentContainer or self.Container
     local env = (getgenv and getgenv()) or _G
     
-    if env[id] == nil then
-        env[id] = false
-    end
-
+    if env[id] == nil then env[id] = false end
     self.Toggles[id] = env[id]
 
     local Btn = Instance.new("TextButton")
@@ -264,12 +373,10 @@ function SimpleUI:CreateToggle(id, labelText, loopCallback, parentContainer)
     Btn.MouseButton1Click:Connect(function()
         env[id] = not env[id]
         self.Toggles[id] = env[id]
-        
         UpdateVisual()
 
         if env[id] then
             if self.Threads[id] then task.cancel(self.Threads[id]) end
-            
             if loopCallback then
                 self.Threads[id] = task.spawn(function()
                     while env[id] do
